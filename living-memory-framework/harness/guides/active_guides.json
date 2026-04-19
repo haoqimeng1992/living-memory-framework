@@ -1,0 +1,47 @@
+{
+  "meta": {
+    "version": "1.0",
+    "created": "2026-04-19",
+    "description": "Harness活跃规则集 - 从用户纠正中提炼的前馈护栏"
+  },
+  "guides": {
+    "guide_1": {
+      "type": "correction_inferred",
+      "source": "user_correction",
+      "rule": "用户参数调整方式是逐次扩展、逐次细化，不一次性提完整需求",
+      "inferred_standard": "收到新需求时先实现基础版，等用户主动调整",
+      "confidence": "high",
+      "created_at": "2026-04-19"
+    },
+    "guide_2": {
+      "type": "correction_inferred",
+      "source": "user_correction",
+      "rule": "视频生成使用默认模型，不能加--model参数",
+      "inferred_standard": "mmx video generate时不指定--model",
+      "confidence": "high",
+      "created_at": "2026-04-19"
+    },
+    "guide_3": {
+      "type": "correction_inferred",
+      "source": "user_correction",
+      "rule": "用户期望一次性把所有问题处理完再说",
+      "inferred_standard": "不要频繁中断交付，要完整交付后再报告",
+      "confidence": "medium",
+      "created_at": "2026-04-19"
+    },
+    "guide_4": {
+      "type": "correction_inferred",
+      "source": "error_learning",
+      "rule": "图片生成并行触发RPM限制，每批2张+65秒间隔",
+      "inferred_standard": "mmx图片生成必须串行，65秒间隔",
+      "confidence": "high",
+      "created_at": "2026-04-19"
+    }
+  },
+  "sensors_config": {
+    "user_feedback_keywords": ["不对", "不是", "错", "重新", "换", "不好", "不太对", "差点意思"],
+    "task_timeout_seconds": 300,
+    "rpm_safe_delay": 65,
+    "video_quota_reset_hour": 0
+  }
+}

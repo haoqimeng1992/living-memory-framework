@@ -1,0 +1,100 @@
+{
+  "meta": {
+    "version": "1.0",
+    "created": "2026-04-19",
+    "last_updated": "2026-04-19",
+    "description": "昊奇梦·活体记忆框架 Skills注册表"
+  },
+  "skills": [
+    {
+      "name": "haoqimeng-writing-skill",
+      "category": "创作",
+      "path": "haoqimeng/haoqimeng-writing-skill/",
+      "description": "昊奇梦/梦旅志IP内容写作专家",
+      "call_count": 0,
+      "success_count": 0,
+      "last_used": null
+    },
+    {
+      "name": "zhipu-embedding",
+      "category": "工具",
+      "path": "mlops/inference/zhipu-embedding/",
+      "description": "Zhipu AI Embedding-3向量模型",
+      "call_count": 0,
+      "success_count": 0,
+      "last_used": null
+    },
+    {
+      "name": "memory-palace",
+      "category": "记忆",
+      "path": "Memory-Palace/",
+      "description": "记忆宫殿架构",
+      "call_count": 0,
+      "success_count": 0,
+      "last_used": null
+    },
+    {
+      "name": "graphify",
+      "category": "知识",
+      "path": "Understand-Anything/understand-anything-plugin/skills/understand-knowledge/",
+      "description": "知识图谱构建",
+      "call_count": 0,
+      "success_count": 0,
+      "last_used": null
+    },
+    {
+      "name": "tacit-mining",
+      "category": "认知",
+      "path": "skills/tacit-mining/",
+      "description": "隐性知识挖掘",
+      "call_count": 0,
+      "success_count": 0,
+      "last_used": null
+    }
+  ],
+  "never_rules": [
+    {
+      "rule": "对视频生成任务不使用--model Hailuo-2.3-Fast参数",
+      "created_at": "2026-04-19",
+      "reason": "该参数导致'invalid params'错误"
+    },
+    {
+      "rule": "图片生成每批不超过2张，间隔不小于65秒",
+      "created_at": "2026-04-19",
+      "reason": "RPM限制，超过会触发限流"
+    },
+    {
+      "rule": "永不：对视频生成使用错误模型参数",
+      "timestamp": "20260420_011414"
+    }
+  ],
+  "warnings": [
+    {
+      "type": "rpm_violation",
+      "lesson": "图片生成并行批量过大导致RPM限制",
+      "timestamp": "2026-04-19"
+    },
+    {
+      "type": "param_error",
+      "lesson": "视频生成使用--model参数导致API错误",
+      "timestamp": "2026-04-19"
+    },
+    {
+      "type": "quota_exhausted",
+      "lesson": "视频生成额度在深夜快速耗尽",
+      "timestamp": "2026-04-19"
+    },
+    {
+      "type": "failure_lesson",
+      "lesson": "下次使用默认模型参数",
+      "timestamp": "20260420_011414"
+    }
+  ],
+  "success_patterns": [
+    {
+      "type": "success_factor",
+      "factor": "图片生成使用2张/批+65秒间隔策略，成功率100%",
+      "timestamp": "2026-04-19"
+    }
+  ]
+}
