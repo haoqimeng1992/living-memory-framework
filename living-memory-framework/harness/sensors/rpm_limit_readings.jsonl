@@ -1,0 +1,1 @@
+{"type": "rpm_violation", "error": "RPM rate limit exceeded", "task": "图片生成", "action": "increase_delay", "recommended_delay_seconds": 65, "timestamp": "20260420_011414", "sensor": "rpm_limit"}

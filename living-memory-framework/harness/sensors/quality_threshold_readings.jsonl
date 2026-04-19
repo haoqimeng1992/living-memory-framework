@@ -1,0 +1,1 @@
+{"type": "quality_warning", "issues": ["内容过短(3 < 100)", "词语过少(1 < 50)"], "length": 3, "words": 1, "action": "request_expansion", "timestamp": "20260420_011414", "sensor": "quality_threshold"}

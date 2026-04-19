@@ -1,0 +1,1 @@
+{"type": "user_feedback", "feedback_detected": true, "feedback_text": "这个不对，需要重新调整一下", "trigger_keyword": "不对", "action": "trigger_correction_loop", "timestamp": "20260420_011414", "sensor": "user_feedback"}

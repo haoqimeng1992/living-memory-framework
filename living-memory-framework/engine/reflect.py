@@ -485,6 +485,168 @@ class Reflector:
         with open(exp_path, "w", encoding="utf-8") as f:
             json.dump(experience, f, ensure_ascii=False, indent=2)
 
+    # =============================================================================
+    # Lint检查工具（LLM Wiki借鉴，确保知识图谱质量）
+    # =============================================================================
+
+    def lint_node(self, node: Dict) -> Dict[str, Any]:
+        """
+        对节点进行质量Lint检查
+        返回问题列表和Lint评分（0-100）
+        """
+        issues = []
+        warnings = []
+        score = 100
+
+        # 1. 必填字段检查
+        required_fields = ["node_id", "node_type", "content", "created_at"]
+        for field in required_fields:
+            if field not in node or not node[field]:
+                issues.append(f"缺少必填字段: {field}")
+                score -= 15
+
+        # 2. 内容长度检查
+        content = node.get("content", "")
+        if len(content) < 20:
+            issues.append(f"内容过短（{len(content)}字），可能无意义")
+            score -= 10
+        elif len(content) > 50000:
+            warnings.append(f"内容过长（{len(content)}字），建议分块")
+
+        # 3. 标签检查
+        tags = node.get("tags", [])
+        if not tags:
+            warnings.append("缺少标签，建议添加≥2个标签")
+            score -= 5
+        elif len(tags) > 20:
+            warnings.append(f"标签过多（{len(tags)}个），建议精简到≤10个")
+            score -= 3
+
+        # 4. 重要性检查
+        importance = node.get("importance", 0)
+        if not isinstance(importance, int) or importance < 1 or importance > 10:
+            issues.append(f"重要性字段值无效: {importance}（应为1-10整数）")
+            score -= 10
+
+        # 5. 摘要检查
+        if not node.get("summary"):
+            warnings.append("缺少摘要，建议添加摘要字段")
+            score -= 3
+
+        # 6. 节点一致性检查
+        node_id = node.get("node_id", "")
+        if node_id and node_id != node.get("raw_id", "").replace("_raw", ""):
+            # 允许不一致，但记录
+            pass
+
+        # 7. 向量化检查
+        if not node.get("embedding") and not node.get("vector_id"):
+            warnings.append("节点未向量化，建议执行向量索引")
+
+        # 8. 关联边检查
+        from .associate import get_associator
+        associator = get_associator()
+        neighbors = associator.get_neighbors(node.get("node_id", ""))
+        total_neighbors = len(neighbors.get("from", [])) + len(neighbors.get("to", []))
+        if total_neighbors == 0:
+            warnings.append("节点没有任何关联边，建议创建≥1条边")
+            score -= 5
+
+        # 9. 版本链检查
+        if node.get("migrated_to") and node.get("version_of"):
+            issues.append("节点同时是旧版本和新版本，数据可能不一致")
+            score -= 20
+
+        # 10. AAAK压缩质量检查（长内容应该有压缩）
+        if len(content) >= 500 and not node.get("aaak_compressed"):
+            warnings.append("长内容（≥500字）缺少AAAK压缩版本")
+            score -= 2
+
+        score = max(0, score)
+
+        return {
+            "node_id": node.get("node_id", "unknown"),
+            "score": score,
+            "issues": issues,
+            "warnings": warnings,
+            "lint_passed": len(issues) == 0,
+        }
+
+    def lint_batch(self, node_ids: List[str]) -> Dict[str, Any]:
+        """
+        批量Lint检查多个节点
+        """
+        from .retrieve import get_retriever
+        retriever = get_retriever()
+
+        results = []
+        for node_id in node_ids:
+            node = retriever.retrieve_by_node_id(node_id)
+            if node:
+                results.append(self.lint_node(node))
+            else:
+                results.append({
+                    "node_id": node_id,
+                    "score": 0,
+                    "issues": [f"节点不存在: {node_id}"],
+                    "warnings": [],
+                    "lint_passed": False,
+                })
+
+        total_score = sum(r["score"] for r in results)
+        avg_score = total_score / len(results) if results else 0
+        total_issues = sum(len(r["issues"]) for r in results)
+        total_warnings = sum(len(r["warnings"]) for r in results)
+
+        return {
+            "total_nodes": len(results),
+            "avg_score": round(avg_score, 1),
+            "total_issues": total_issues,
+            "total_warnings": total_warnings,
+            "passed": sum(1 for r in results if r["lint_passed"]),
+            "failed": sum(1 for r in results if not r["lint_passed"]),
+            "details": results,
+        }
+
+    def lint_all(self) -> Dict[str, Any]:
+        """
+        对整个知识图谱执行全量Lint检查
+        返回整体评分和所有问题
+        """
+        from .retrieve import get_retriever
+        retriever = get_retriever()
+
+        all_nodes = []
+        for search_dir in [MEMORY_DIR, EXPERIENCE_DIR, BASE / "knowledge"]:
+            if not search_dir.exists():
+                continue
+            for node_file in search_dir.rglob("*.json"):
+                if node_file.stem.startswith("node_") or node_file.stem.startswith("exp_"):
+                    try:
+                        with open(node_file, "r", encoding="utf-8") as f:
+                            node = json.load(f)
+                            all_nodes.append(node)
+                    except Exception:
+                        continue
+
+        results = []
+        for node in all_nodes:
+            results.append(self.lint_node(node))
+
+        total_score = sum(r["score"] for r in results)
+        avg_score = total_score / len(results) if results else 0
+
+        return {
+            "total_nodes": len(results),
+            "avg_score": round(avg_score, 1),
+            "total_issues": sum(len(r["issues"]) for r in results),
+            "total_warnings": sum(len(r["warnings"]) for r in results),
+            "nodes_with_issues": sum(1 for r in results if r["issues"]),
+            "lint_passed": sum(1 for r in results if r["lint_passed"]),
+            "lint_failed": sum(1 for r in results if not r["lint_passed"]),
+            "critical_issues": [r for r in results if r["score"] < 50],
+        }
+
 
 # 单例
 _reflector = None

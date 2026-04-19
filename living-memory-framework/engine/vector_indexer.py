@@ -18,7 +18,7 @@ MEMORY_DIR = BASE / "memory"
 EMBEDDING_DIR = KNOWLEDGE_DIR / "embedding"
 
 # Zhipu embedding-3 配置
-ZHIPU_API = "https://open.bigmodel.cn/api/paas/v4/embeddings"  # Zhipu Embedding API
+ZHIPU_API = "https://open.bigmodel.cn/api/paas/v4/embeddings"
 ZHIPU_MODEL = "embedding-3"
 DEFAULT_DIMENSIONS = 1024
 MAX_BATCH_SIZE = 100
@@ -411,7 +411,7 @@ class VectorIndexer:
     def _load_api_key(self) -> str:
         """加载Zhipu API Key"""
         # 优先从环境变量读取
-        api_key = os.environ.get("ZHIPU_API_KEY"  # ⚠️ REQUIRED: Your Zhipu AI API Key, "")
+        api_key = os.environ.get("ZHIPU_API_KEY", "")
         if api_key:
             return api_key
 

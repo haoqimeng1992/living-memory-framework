@@ -9,7 +9,7 @@ import urllib.request
 import urllib.error
 from typing import Optional, Dict, Any
 
-MINIMAX_API = "https://api.minimax.chat/v1/text/chatcompletion_pro"  # MiniMax ChatCompletion API
+MINIMAX_API = "https://api.minimax.chat/v1/text/chatcompletion_pro"
 DEFAULT_MODEL = "MiniMax-Text-01"
 
 
@@ -31,8 +31,8 @@ def call_llm(
     Returns:
         LLM响应文本
     """
-    api_key = os.environ.get("MINIMAX_API_KEY"  # ⚠️ REQUIRED: Your MiniMax API Key, "")
-    group_id = os.environ.get("MINIMAX_GROUP_ID"  # ⚠️ REQUIRED: Your MiniMax Group ID, "")
+    api_key = os.environ.get("MINIMAX_API_KEY", "")
+    group_id = os.environ.get("MINIMAX_GROUP_ID", "")
 
     if not api_key or not group_id:
         return '{"error": "API key not configured"}'

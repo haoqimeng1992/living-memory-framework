@@ -7,7 +7,7 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Any, Optional, Set
+from typing import Dict, List, Any, Optional, Set, Tuple
 
 BASE = Path.home() / ".hermes" / "living-memory"
 GRAPH_DIR = BASE / "graph"
@@ -386,6 +386,149 @@ class Associator:
                 })
 
         return neighbors
+
+    # =============================================================================
+    # 版本链机制（MemPalace借鉴，追踪节点更新历史）
+    # =============================================================================
+
+    def create_version(
+        self,
+        new_content: str,
+        old_node_id: str,
+        new_importance: Optional[int] = None,
+    ) -> Tuple[Dict, List[Dict]]:
+        """
+        创建新版本节点，废弃旧版本（MemPalace版本链机制）
+
+        流程：
+        1. 读取旧节点
+        2. 创建新节点，标记version_of=旧节点ID
+        3. 更新旧节点，标记migrated_to=新节点ID（不是删除！）
+        4. 迁移旧节点的边到新节点
+
+        Args:
+            new_content: 新内容
+            old_node_id: 被替代的旧节点ID
+            new_importance: 新重要性（可选，不提供则继承旧节点）
+
+        Returns:
+            (新节点, 创建的边列表)
+        """
+        from .encode import get_encoder
+
+        # 读取旧节点
+        old_node = self._get_node_by_id(old_node_id)
+        if not old_node:
+            return {"error": f"旧节点不存在: {old_node_id}"}, []
+
+        importance = new_importance or old_node.get("importance", 5)
+
+        # 创建新节点
+        encoder = get_encoder()
+        new_node = encoder.encode(
+            raw_id=f"version_{old_node_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
+            content=new_content,
+            node_type=old_node["node_type"],
+            title=old_node.get("title"),
+            tags=old_node.get("tags", []),
+            importance=importance,
+            source=f"version_update:{old_node_id}",
+            do_aaak=True,
+            do_chunk=True,
+        )
+
+        # 标记版本关系
+        new_node["version_of"] = old_node_id
+        new_node["migrated_from"] = old_node_id
+
+        # 更新旧节点（标记migrated_to，不是删除！）
+        old_node["migrated_to"] = new_node["node_id"]
+        old_node["migration_reason"] = "superseded_by_version"
+        old_node["migrated_at"] = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self._update_node(old_node)
+
+        # 迁移边：旧节点的边现在指向新节点
+        migrated_edges = self._migrate_edges(old_node_id, new_node["node_id"])
+
+        return new_node, migrated_edges
+
+    def follow_version_chain(self, node_id: str) -> Optional[Dict]:
+        """
+        跟随版本链找到最新版本节点
+        每次查询时都应该调用这个方法，确保拿到最新版本
+        """
+        current_id = node_id
+        visited = set()
+
+        while current_id not in visited:
+            visited.add(current_id)
+            node = self._get_node_by_id(current_id)
+            if not node:
+                return None
+            migrated_to = node.get("migrated_to")
+            if migrated_to:
+                current_id = migrated_to
+            else:
+                return node
+
+        # 循环检测，返回最后一个有效的
+        return node
+
+    def _migrate_edges(self, old_node_id: str, new_node_id: str) -> List[Dict]:
+        """迁移旧节点的边到新节点"""
+        edges_dir = GRAPH_DIR / "edges"
+        if not edges_dir.exists():
+            return []
+
+        migrated = []
+        for edge_file in edges_dir.glob("*.json"):
+            try:
+                with open(edge_file, "r", encoding="utf-8") as f:
+                    edge = json.load(f)
+            except Exception:
+                continue
+
+            modified = False
+
+            if edge.get("from") == old_node_id:
+                edge["from"] = new_node_id
+                edge["migrated_from"] = old_node_id
+                modified = True
+            elif edge.get("to") == old_node_id:
+                edge["to"] = new_node_id
+                edge["migrated_from"] = old_node_id
+                modified = True
+
+            if modified:
+                with open(edge_file, "w", encoding="utf-8") as f:
+                    json.dump(edge, f, ensure_ascii=False, indent=2)
+                migrated.append(edge)
+
+        return migrated
+
+    def _get_node_by_id(self, node_id: str) -> Optional[Dict]:
+        """通过节点ID获取节点"""
+        for search_dir in [MEMORY_DIR, KNOWLEDGE_DIR]:
+            if not search_dir.exists():
+                continue
+            for node_file in search_dir.rglob(f"{node_id}.json"):
+                try:
+                    with open(node_file, "r", encoding="utf-8") as f:
+                        return json.load(f)
+                except Exception:
+                    pass
+        return None
+
+    def _update_node(self, node: Dict):
+        """更新节点文件"""
+        node_id = node["node_id"]
+        for search_dir in [MEMORY_DIR, KNOWLEDGE_DIR]:
+            if not search_dir.exists():
+                continue
+            for node_file in search_dir.rglob(f"{node_id}.json"):
+                with open(node_file, "w", encoding="utf-8") as f:
+                    json.dump(node, f, ensure_ascii=False, indent=2)
+                return
 
 
 # 单例
